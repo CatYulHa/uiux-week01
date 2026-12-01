@@ -551,3 +551,14 @@ body:has(.dialog[open]) { overflow: hidden; }
 .draft-notice[data-state="error"] .draft-status { color: var(--danger); }
 .draft-notice[data-state="error"] .draft-status::before { content: '!'; content: '!' / ''; background-color: var(--danger); }
 .draft-notice .button { flex: none; }
+
+/* 14주차: 저장 버튼과 지우기 버튼을 떼어 놓음. 저장은 한 줄 전체, 지우기는 아래쪽 글자 버튼 */
+.record-actions { flex-direction: column; align-items: stretch; gap: 6px; }
+.record-actions .interaction-button { flex: none; width: 100%; }
+.record-actions .button-text { align-self: flex-start; }
+
+/* 14주차: 320px처럼 아주 좁은 화면에서 첫 화면 그림(폭 300px)이 칸을 넓혀 가로 스크롤이 생기던 문제 */
+@media (max-width: 768px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .browser-card { width: min(300px, 100%); }
+}

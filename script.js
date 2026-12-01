@@ -371,8 +371,11 @@ function handlePlanCheck() {
 // 다시 세우기: 입력, 선택, 오류, 진행 상태 초기화
 function resetPlan() {
   // 13주차: 임시 보관한 계획도 지움
+  // 14주차: 지우기 직전 값을 남겨 두고 '되돌리기'를 보여 줌 (실수로 눌러도 복구)
+  const draft = getPlanDraft();
+  planDraftNotice.snapshot = hasPlanInput(draft) ? draft : null;
   planDraft.clear();
-  showDraftNotice(planDraftNotice, '처음부터 다시 세울 수 있습니다.', 'cleared');
+  showDraftNotice(planDraftNotice, planDraftNotice.snapshot ? '작성하던 계획을 지웠습니다.' : '처음부터 다시 세울 수 있습니다.', 'cleared');
   savedGoal = '';
   goalInput.value = '';
   showGoalMessage('', 'none');
@@ -1115,11 +1118,14 @@ function handleRecordSubmit(event) {
   }, recordSaveDelay);
 }
 
-// 다시 작성: 입력값, 안내 문구, 버튼 상태 초기화 (13주차: '처음부터 다시 쓰기'도 같은 함수)
+// 입력 지우기: 입력값, 안내 문구, 버튼 상태 초기화 (폼 아래 버튼과 안내 상자 버튼이 같은 함수)
+// 14주차: 지우기 직전 값을 남겨 두고 '되돌리기'를 보여 줌 (실수로 눌러도 복구)
 function handleRecordReset() {
   if (isRecordSaving) return;
+  const draft = getRecordDraft();
+  recordDraftNotice.snapshot = hasRecordInput(draft) ? draft : null;
   recordDraft.clear();
-  showDraftNotice(recordDraftNotice, '처음부터 다시 쓸 수 있습니다.', 'cleared');
+  showDraftNotice(recordDraftNotice, recordDraftNotice.snapshot ? '입력한 내용을 지웠습니다.' : '처음부터 다시 쓸 수 있습니다.', 'cleared');
   clearRecordForm();
   showRecordStatus('', 'none');
   setRecordSubmitState('idle');
@@ -1472,19 +1478,29 @@ function createDraftStore(key, isValid) {
   };
 }
 
-// 안내 영역: 문구(role="status")와 '처음부터' 버튼
+// 안내 영역: 문구(role="status"), '처음부터' 버튼, 14주차 '되돌리기' 버튼
+// snapshot: 지우기 직전 값. 있으면 되돌릴 수 있음
 function getDraftNotice(id) {
   const box = document.getElementById(id);
-  return { box, status: box.querySelector('.draft-status'), discard: box.querySelector('button') };
+  return { box, status: box.querySelector('.draft-status'), discard: box.querySelector('[data-draft-discard]'), undo: box.querySelector('[data-draft-undo]'), snapshot: null };
 }
 
-// 안내 바꾸기. state: restored 불러옴, cleared 처음부터, error 보관 실패, none 안내 없음
+// 안내 바꾸기. state: restored 불러옴, cleared 지움·처음부터, error 보관 실패, none 안내 없음
 // '처음부터' 버튼은 불러온 뒤에 나타나고, 처음부터 시작하거나 저장을 마치면 숨김
+// '되돌리기' 버튼은 지운 직후에만 나타남
 function showDraftNotice(notice, message, state) {
   if (notice.status.textContent !== message) notice.status.textContent = message;
   notice.box.dataset.state = state;
   if (state === 'restored') notice.discard.hidden = false;
   if (state === 'cleared' || state === 'none') notice.discard.hidden = true;
+  notice.undo.hidden = !(state === 'cleared' && notice.snapshot);
+}
+
+// 14주차: 지운 뒤 새로 입력하기 시작하면 되돌리기를 거둠 (새 입력을 덮어쓰지 않게)
+function dropUndo(notice) {
+  if (!notice.snapshot) return;
+  notice.snapshot = null;
+  showDraftNotice(notice, '', 'none');
 }
 
 // 보관 결과 처리. 실패하면 경고, 다시 성공하면 경고를 지움
@@ -1513,13 +1529,13 @@ function savePlanDraft() {
     planDraft.clear();
     return;
   }
+  dropUndo(planDraftNotice);
   handleDraftSaveResult(planDraftNotice, planDraft.save(draft));
 }
 
-// 새로고침 뒤 계획 불러오기. 값을 먼저 채우고, 갈 수 있는 단계인지 확인한 뒤 그 단계를 표시
-function restorePlanDraft() {
-  const draft = planDraft.read();
-  if (draft === null) return;
+// 보관한 계획 값을 화면에 채우기. 값을 먼저 채우고, 갈 수 있는 단계인지 확인한 뒤 그 단계를 표시하고 단계 번호를 돌려줌
+// 새로고침 뒤 불러오기와 14주차 되돌리기가 함께 씀
+function applyPlanDraft(draft) {
   const timeValues = [...planTime.options].map(option => option.value);
   goalInput.value = draft.goal.slice(0, goalInput.maxLength);
   savedGoal = typeof draft.savedGoal === 'string' && draft.savedGoal.trim().length >= minGoalLength ? draft.savedGoal.trim().slice(0, goalInput.maxLength) : '';
@@ -1537,6 +1553,14 @@ function restorePlanDraft() {
   const step = canReach[draft.step] ? draft.step : 1;
   if (step >= 3) fillPlanSummary(example);
   showPlanStep(step);
+  return step;
+}
+
+// 새로고침 뒤 계획 불러오기
+function restorePlanDraft() {
+  const draft = planDraft.read();
+  if (draft === null) return;
+  const step = applyPlanDraft(draft);
   const message = step === planDoneStep
     ? '확정한 학습 계획을 불러왔습니다. 새로 세우려면 처음부터 다시 세우기를 누르세요.'
     : `작성하던 학습 계획을 불러왔습니다. ${step}단계 ${planStepNames[step - 1]}부터 이어서 하세요.`;
@@ -1559,13 +1583,13 @@ function saveRecordDraft() {
     recordDraft.clear();
     return;
   }
+  dropUndo(recordDraftNotice);
   handleDraftSaveResult(recordDraftNotice, recordDraft.save(draft));
 }
 
-// 새로고침 뒤 기록 폼 불러오기. 값을 채운 뒤 헷갈린 부분 칸, 글자 수, 조건 안내를 맞춤
-function restoreRecordDraft() {
-  const draft = recordDraft.read();
-  if (draft === null) return;
+// 보관한 기록 값을 폼에 채우기. 값을 채운 뒤 헷갈린 부분 칸, 글자 수, 조건 안내를 맞춤
+// 새로고침 뒤 불러오기와 14주차 되돌리기가 함께 씀
+function applyRecordDraft(draft) {
   const exampleValues = [...recordExample.options].map(option => option.value);
   recordExample.value = exampleValues.includes(draft.example) ? draft.example : '';
   recordLearned.value = draft.learned.slice(0, recordLearned.maxLength);
@@ -1575,6 +1599,13 @@ function restoreRecordDraft() {
   if (recordExample.value !== '') validateRecordExample();
   updateRecordText(recordTextRules.learned);
   updateRecordText(recordTextRules.question);
+}
+
+// 새로고침 뒤 기록 폼 불러오기
+function restoreRecordDraft() {
+  const draft = recordDraft.read();
+  if (draft === null) return;
+  applyRecordDraft(draft);
   showDraftNotice(recordDraftNotice, '작성하던 학습 기록을 불러왔습니다. 이어서 쓰고 저장하세요.', 'restored');
 }
 
@@ -1594,6 +1625,33 @@ planDraftNotice.discard.addEventListener('click', function () {
   resetPlanQuiz();
 });
 recordDraftNotice.discard.addEventListener('click', handleRecordReset);
+
+// 14주차: 되돌리기. 지우기 직전 값을 다시 채워 임시 보관하고, 초점은 이어서 쓸 곳으로
+planDraftNotice.undo.addEventListener('click', function () {
+  const draft = planDraftNotice.snapshot;
+  if (!draft) return;
+  planDraftNotice.snapshot = null;
+  const step = applyPlanDraft(draft);
+  savePlanDraft();
+  const message = step === planDoneStep
+    ? '지운 계획을 되돌렸습니다.'
+    : `지운 계획을 되돌렸습니다. ${step}단계 ${planStepNames[step - 1]}부터 이어서 하세요.`;
+  showDraftNotice(planDraftNotice, message, 'restored');
+  if (step === 1) {
+    goalInput.focus();
+  } else {
+    planFlow.querySelector(`.plan-step[data-step="${step}"] .plan-title`).focus();
+  }
+});
+recordDraftNotice.undo.addEventListener('click', function () {
+  const draft = recordDraftNotice.snapshot;
+  if (!draft || isRecordSaving) return;
+  recordDraftNotice.snapshot = null;
+  applyRecordDraft(draft);
+  saveRecordDraft();
+  showDraftNotice(recordDraftNotice, '지운 내용을 되돌렸습니다. 이어서 쓰고 저장하세요.', 'restored');
+  recordExample.focus();
+});
 
 restorePlanDraft();
 restoreRecordDraft();
