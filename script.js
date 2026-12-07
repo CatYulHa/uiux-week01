@@ -727,6 +727,19 @@ const recordDeleteYes = document.querySelector('#record-delete-yes');
 // 13주차: 작성 중인 기록의 임시 보관함과 안내 (함수는 아래 13주차 부분)
 const recordDraft = createDraftStore('hy-uiux-record-draft-v1', draft => typeof draft.learned === 'string');
 const recordDraftNotice = getDraftNotice('record-draft-notice');
+// 기말: 입력 영역, 저장 결과와 다음 행동
+const recordBody = document.querySelector('#record-body');
+const recordDone = document.querySelector('#record-done');
+const recordDoneTitle = document.querySelector('#record-done-title');
+const recordDoneExample = document.querySelector('#record-done-example');
+const recordDoneLearned = document.querySelector('#record-done-learned');
+const recordDoneQuestionRow = document.querySelector('#record-done-question-row');
+const recordDoneQuestion = document.querySelector('#record-done-question');
+const recordDoneWhere = document.querySelector('#record-done-where');
+const recordDoneHelp = document.querySelector('#record-done-help');
+const recordViewSaved = document.querySelector('#record-view-saved');
+const recordWriteNew = document.querySelector('#record-write-new');
+const recordStartLinks = document.querySelectorAll('[data-record-start]');
 // 10주차: 기록 필터, 결과 수, 빈 결과 안내
 const recordFilter = document.querySelector('#record-filter');
 const recordFilterButtons = document.querySelectorAll('.filter-button');
@@ -1089,12 +1102,52 @@ function finishRecordSave(data) {
   renderRecords(true);
   clearRecordForm();
   setRecordSubmitState('idle');
-  if (isHiddenByFilter) {
-    showRecordStatus('학습 기록을 저장했습니다. 새 기록이 보이도록 전체 보기로 바꿨습니다.', 'success');
-  } else {
-    showRecordStatus('학습 기록을 저장했습니다. 저장한 기록 목록에서 볼 수 있습니다.', 'success');
-  }
-  recordStatus.focus();
+  showRecordStatus('', 'none');
+  // 기말: 빈 폼만 남기지 않고 저장한 내용과 다음 행동을 보여 줌
+  showRecordDone(record, isHiddenByFilter);
+}
+
+// 기말: 저장 결과 보여 주기. 입력한 예제·배운 점·헷갈린 부분과 저장 위치, 다음 행동 버튼
+function showRecordDone(record, isFilterChanged) {
+  recordDoneExample.textContent = getExampleName(record.example);
+  recordDoneLearned.textContent = record.learned;
+  recordDoneQuestion.textContent = record.question;
+  recordDoneQuestionRow.hidden = !record.question;
+  recordDoneWhere.textContent = `저장한 기록 맨 위 · 전체 ${loadRecords().length}개`;
+  recordDoneHelp.textContent = isFilterChanged
+    ? '새 기록이 보이도록 목록을 전체 보기로 바꿨습니다. 저장한 기록에서 다시 열어 보거나 새 기록을 이어서 쓸 수 있습니다.'
+    : '저장한 기록에서 다시 열어 보거나 새 기록을 이어서 쓸 수 있습니다.';
+  recordViewSaved.dataset.id = getRecordId(record);
+  recordBody.hidden = true;
+  recordDone.hidden = false;
+  recordDoneTitle.focus();
+}
+
+// 기말: 결과를 닫고 입력 영역으로 돌아감 (값은 저장할 때 이미 비워 둠)
+function showRecordForm() {
+  recordDone.hidden = true;
+  recordBody.hidden = false;
+}
+
+// 기말: 새 기록 쓰기. 입력 영역을 열고 첫 칸으로 초점
+function startNewRecord() {
+  showRecordForm();
+  recordExample.focus();
+}
+
+// 기말: 저장한 기록에서 보기. 목록의 새 카드로 이동하고 '자세히 보기'에 초점
+// 카드가 없으면(그사이 지웠거나 다른 예제만 보는 중) 고른 필터로 초점
+function handleViewSavedRecord() {
+  const button = recordList.querySelector(`[data-action="open"][data-id="${recordViewSaved.dataset.id}"]`);
+  const target = button || document.querySelector('.filter-button[aria-pressed="true"]');
+  target.closest('.record-item, .record-filter').scrollIntoView({ block: 'center' });
+  target.focus({ preventScroll: true });
+}
+
+// 기말: 첫 화면·서비스 소개의 '오늘 배운 점 기록하기'. 주소 이동 뒤 첫 칸으로 초점
+function handleRecordStartClick() {
+  showRecordForm();
+  setTimeout(() => recordExample.focus({ preventScroll: true }));
 }
 
 // 제출: 모든 칸을 검사하고, 오류가 있으면 저장하지 않고 첫 오류 칸으로 이동
@@ -1134,6 +1187,8 @@ function handleRecordReset() {
 
 // 계획 완료 화면에서 오면 계획의 예제를 미리 선택 (비어 있을 때만)
 function handlePlanRecordClick() {
+  // 기말: 결과 화면이 열려 있으면 입력 영역으로 돌아감
+  showRecordForm();
   const example = document.querySelector('input[name="plan-example"]:checked');
   if (example !== null && recordExample.value === '') {
     recordExample.value = example.value;
@@ -1168,8 +1223,12 @@ recordEmptyAll.addEventListener('click', function () {
   setRecordFilter('all');
   document.querySelector('.filter-button[data-filter="all"]').focus();
 });
-recordEmptyWrite.addEventListener('click', function () {
-  recordExample.focus();
+recordEmptyWrite.addEventListener('click', startNewRecord);
+// 기말: 저장 뒤 다음 행동과 대표 과업 시작 링크
+recordViewSaved.addEventListener('click', handleViewSavedRecord);
+recordWriteNew.addEventListener('click', startNewRecord);
+recordStartLinks.forEach(function (link) {
+  link.addEventListener('click', handleRecordStartClick);
 });
 
 recordSubmit.disabled = false;

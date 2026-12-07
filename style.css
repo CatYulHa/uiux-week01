@@ -239,7 +239,7 @@
 .record-field.is-valid .field-help { color: var(--green); font-weight: 700; }
 .record-field.is-invalid #record-example, .record-field.is-invalid textarea { border-color: #a1372b; background-color: #fdf6f5; }
 .record-check { margin-top: 4px; }
-.record-form > .plan-help { margin-bottom: 4px; }
+.record-body > .plan-help { margin-bottom: 4px; }
 .record-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--control-line); border-radius: 6px; background-color: #fff; color: var(--green); font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .2s ease, border-color .2s ease; }
 .record-toggle:hover { border-color: #718e31; }
 .record-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); cursor: pointer; }
@@ -562,3 +562,19 @@ body:has(.dialog[open]) { overflow: hidden; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .browser-card { width: min(300px, 100%); }
 }
+
+/* 기말: 첫 화면에서 대상과 할 수 있는 일을 바로 보이게 */
+.service-page .hero-copy .hero-description { margin-bottom: 18px; line-height: 1.8; }
+.hero-tagline { font-size: .62em; letter-spacing: -1px; }
+.hero-tasks { display: grid; gap: 8px; margin: 0 0 26px; padding: 0; list-style: none; }
+.hero-tasks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding-left: 12px; border-left: 3px solid #b9c8a8; font-size: 13px; color: var(--muted); }
+.hero-tasks strong { color: var(--ink); font-size: 14px; }
+
+/* 기말: 저장 결과와 다음 행동. 입력 영역 대신 보여 줌 */
+.record-done { display: grid; gap: 12px; margin-top: 6px; }
+.record-done .plan-badge { justify-self: start; margin: 0; }
+.record-done-title { margin: 0; font-size: 18px; line-height: 1.5; }
+.record-done .plan-summary dd { font-weight: 500; white-space: pre-line; }
+.record-done .plan-help { margin: 0; }
+.record-done-actions { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 0; }
+.record-done-actions .interaction-button { flex: none; width: 100%; }
